@@ -1,0 +1,11 @@
+Payment Ledger Report
+Maintainer ID: 241008526
+High-value limit: 800
+Total transactions: 5
+Approved volume: 2300
+Flagged transactions: 1
+Declined transactions: 1
+High-value transactions: 2
+Category: electronics | Transactions: 2 | Approved: 420 | Issues: 1 | REVIEW
+Category: food | Transactions: 1 | Approved: 780 | Issues: 0 | CLEAR
+Category: travel | Transactions: 2 | Approved: 1100 | Issues: 1 | REVIEW

@@ -1,0 +1,5 @@
+# Build and temporary files
+REPORT.md
+*.tmp
+*.log
+

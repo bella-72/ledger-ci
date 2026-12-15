@@ -1,0 +1,30 @@
+name: Payment Ledger CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  ledger-ci-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run ledger quality gate
+        run: scripts/check_ledger.sh
+
+      - name: Generate and publish report
+        run: |
+          scripts/generate_ledger.sh batches | tee REPORT.md
+          cat REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload payment ledger report
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-ledger-report
+          path: REPORT.md
