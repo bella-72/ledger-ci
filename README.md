@@ -88,8 +88,10 @@ The workflow in `.github/workflows/ci.yml` is named **Payment Ledger CI**. It ru
 Stages:
 
 1. Run `scripts/check_ledger.sh`.
-2. Generate `REPORT.md` from production batches and append it to `$GITHUB_STEP_SUMMARY`.
+2. Generate `REPORT.md` from production batches as Markdown, display it in the job log, and append it to `$GITHUB_STEP_SUMMARY`.
 3. Upload `REPORT.md` as artifact `payment-ledger-report`.
+
+The workflow grants only `contents: read`, checks out the repository with `actions/checkout@v4`, and ensures the shell scripts are executable before running the gate. A failed gate stops the job before report generation or artifact upload.
 
 ## Local testing
 
@@ -105,29 +107,27 @@ diff -u <(./scripts/generate_ledger.sh tests/sample_batches) tests/expected_outp
 
 The clean sample report should match exactly. The quality gate should print `RESULT: ALL CHECKS PASSED!`.
 
-## Git setup
-
-Replace `YOUR_REMOTE_URL` with the actual empty GitHub repository URL.
+## Git and Pull Request workflow
 
 ```bash
-git init
-git branch -M main
-git add .
-git commit -m "feat: add initial payment ledger CI pipeline"
-git remote add origin YOUR_REMOTE_URL
-git push -u origin main
+git clone https://github.com/bella-72/ledger-ci-241008526.git
+cd ledger-ci-241008526
+git switch main
+git pull --ff-only origin main
 ```
 
-For the first Pull Request:
+Create the pipeline branch and push it:
 
 ```bash
 git switch -c feature/build-pipeline
-git add .
-git commit -m "feat: build payment ledger CI pipeline"
+git add .github/workflows/ci.yml scripts README.md tests batches
+git commit -m "feat: complete payment ledger CI pipeline"
 git push -u origin feature/build-pipeline
 ```
 
-Open a Pull Request in GitHub with base `main` and compare `feature/build-pipeline`. Wait for `ledger-ci-gate`, merge only after it passes, and delete the branch if desired.
+Open a Pull Request in GitHub with base `main` and compare `feature/build-pipeline`. Wait for the `ledger-ci-gate` check to pass and merge only after the ruleset allows it.
+
+For the second demonstration PR, branch from the updated `main` as `feature/test-ci-gate`. First commit a controlled invalid CSV row and a forbidden `CARD_NUMBER=` pattern; verify the workflow fails. Then remove those test defects, add `TX2006,software,APPROVED,990`, commit and push the fix, and verify the same PR becomes green. Keep both commits visible in PR history and merge only after the required check passes. Never merge the intentionally failing state into `main`.
 
 ## Branch protection / Ruleset
 

@@ -33,21 +33,44 @@ declined_transactions=0
 high_value_transactions=0
 
 for csv_file in "${csv_files[@]}"; do
-  while IFS=',' read -r tx_id category status amount extra || [[ -n "${tx_id}${category}${status}${amount}${extra}" ]]; do
-    tx_id=${tx_id//$'\r'/}
-    category=${category//$'\r'/}
-    status=${status//$'\r'/}
-    amount=${amount//$'\r'/}
-    extra=${extra//$'\r'/}
-    [[ -z "${tx_id}${category}${status}${amount}${extra}" ]] && continue
+  if [[ ! -s "$csv_file" ]]; then
+    printf 'ERROR: CSV file is empty: %s\n' "$csv_file" >&2
+    exit 1
+  fi
+
+  line_number=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    ((line_number++))
+    line=${line%$'\r'}
+
+    field_count=$(awk -F',' '{print NF}' <<< "$line")
+    if (( field_count != 4 )); then
+      printf 'ERROR: %s line %d must contain exactly four columns\n' "$csv_file" "$line_number" >&2
+      exit 1
+    fi
+
+    IFS=',' read -r tx_id category status amount extra <<< "$line"
+    if [[ -z "$tx_id" || -z "$category" ]]; then
+      printf 'ERROR: %s line %d has an empty transaction ID or category\n' "$csv_file" "$line_number" >&2
+      exit 1
+    fi
+    if [[ "$status" != "APPROVED" && "$status" != "DECLINED" && "$status" != "FLAGGED" ]]; then
+      printf 'ERROR: %s line %d has invalid status: %s\n' "$csv_file" "$line_number" "$status" >&2
+      exit 1
+    fi
+    if [[ ! "$amount" =~ ^[0-9]+$ ]] || (( 10#$amount <= 0 )) 2>/dev/null; then
+      printf 'ERROR: %s line %d has invalid positive amount: %s\n' "$csv_file" "$line_number" "$amount" >&2
+      exit 1
+    fi
+    amount_value=$((10#$amount))
 
     ((total_transactions++))
     (( category_count["$category"]++ ))
 
     if [[ "$status" == "APPROVED" ]]; then
-      ((approved_volume += amount))
+      ((approved_volume += amount_value))
       (( category_approved_count["$category"]++ ))
-      (( category_approved_amount["$category"] += amount ))
+      (( category_approved_amount["$category"] += amount_value ))
     elif [[ "$status" == "FLAGGED" ]]; then
       ((flagged_transactions++))
       (( category_issues["$category"]++ ))
@@ -56,7 +79,7 @@ for csv_file in "${csv_files[@]}"; do
       (( category_issues["$category"]++ ))
     fi
 
-    if (( amount > HIGH_VALUE_LIMIT )); then
+    if (( amount_value > HIGH_VALUE_LIMIT )); then
       ((high_value_transactions++))
     fi
   done < "$csv_file"

@@ -1,4 +1,4 @@
-﻿name: Payment Ledger CI
+name: Payment Ledger CI
 
 on:
   push:
@@ -8,12 +8,36 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   ledger-ci-gate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-      - name: Register CI gate
-        run: echo "CI gate registered!"
+      - name: Set shell script permissions
+        run: chmod +x scripts/*.sh
+
+      - name: Run ledger quality gate
+        run: scripts/check_ledger.sh
+
+      - name: Generate Markdown payment ledger report
+        run: |
+          {
+            printf '# Payment Ledger Report\n\n'
+            printf '```text\n'
+            scripts/generate_ledger.sh batches
+            printf '```\n'
+          } > REPORT.md
+          cat REPORT.md
+          cat REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload payment ledger report
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-ledger-report
+          path: REPORT.md
+          if-no-files-found: error
