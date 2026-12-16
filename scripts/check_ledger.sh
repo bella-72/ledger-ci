@@ -5,6 +5,7 @@ set -o pipefail
 failures=0
 
 check_structure() {
+  local path
   local required_paths=(batches scripts tests/sample_batches tests/expected_output.txt)
 
   printf 'PHASE 1 - Structure\n'
@@ -20,6 +21,7 @@ check_structure() {
 
 check_scripts() {
   local script
+  local first_line
   local sh_files=("$@")
 
   printf 'PHASE 2 - Script Hygiene\n'
@@ -55,16 +57,20 @@ check_scripts() {
 
 check_secrets() {
   local matches
+  local grep_status
 
   printf 'PHASE 3 - Secret Scanning\n'
-  matches=$(grep -rnE 'CARD_NUMBER=|CVV=|SECRET_KEY=' batches scripts --include='*.sh' --include='*.csv' 2>/dev/null || true)
-  matches=$(printf '%s\n' "$matches" | grep -v 'scripts/check_ledger\.sh:' || true)
-
-  if [[ -n "$matches" ]]; then
+  if matches=$(grep -rnE 'CARD_NUMBER=|CVV=|SECRET_KEY=' batches scripts --exclude=check_ledger.sh 2>/dev/null); then
     printf 'FAIL: Secret pattern detected:\n%s\n' "$matches" >&2
     ((failures++))
   else
-    printf 'PASS: No forbidden secret patterns found\n'
+    grep_status=$?
+    if (( grep_status == 1 )); then
+      printf 'PASS: No forbidden secret patterns found\n'
+    else
+      printf 'FAIL: Secret scan could not read batches/ or scripts/\n' >&2
+      ((failures++))
+    fi
   fi
 }
 
@@ -72,7 +78,7 @@ check_batches() {
   local csv_file
   local line_number
   local line
-  local tx_id category status amount
+  local tx_id category status amount extra
   local csv_files=(batches/*.csv)
 
   printf 'PHASE 4 - CSV Validation\n'
@@ -108,7 +114,10 @@ check_batches() {
         printf 'FAIL: %s line %d has invalid status: %s\n' "$csv_file" "$line_number" "$status" >&2
         ((failures++))
       fi
-      if [[ ! "$amount" =~ ^[0-9]+$ ]] || (( 10#$amount <= 0 )) 2>/dev/null; then
+      if [[ ! "$amount" =~ ^[0-9]+$ ]]; then
+        printf 'FAIL: %s line %d has invalid positive amount: %s\n' "$csv_file" "$line_number" "$amount" >&2
+        ((failures++))
+      elif (( 10#$amount <= 0 )); then
         printf 'FAIL: %s line %d has invalid positive amount: %s\n' "$csv_file" "$line_number" "$amount" >&2
         ((failures++))
       fi
