@@ -109,4 +109,4 @@ while IFS= read -r category; do
     "$category" "$count" "$approved_amount" "$issues" "$category_status"
 done < <(printf '%s\n' "${!category_count[@]}" | sort)
 
-CARD_NUMBER=4111-2222-3333-4444
+
