@@ -108,3 +108,5 @@ while IFS= read -r category; do
   printf 'Category: %s | Transactions: %d | Approved: %d | Issues: %d | %s\n' \
     "$category" "$count" "$approved_amount" "$issues" "$category_status"
 done < <(printf '%s\n' "${!category_count[@]}" | sort)
+
+
